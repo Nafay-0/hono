@@ -597,4 +597,52 @@ describe('SSE Streaming helper', () => {
     // Two \r should produce an empty line in between
     expect(decodedValue).toBe('event: test-double-cr\ndata: Left\ndata: \ndata: Right\n\n')
   })
+
+  it('Should not emit unhandledRejection if onError rejects or throws', async () => {
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const unhandled: unknown[] = []
+    const onUnhandled = (reason: unknown) => {
+      unhandled.push(reason)
+    }
+    process.on('unhandledRejection', onUnhandled)
+
+    try {
+      const asyncFailure = new Error('async handler failed')
+      const onErrorAsync = vi.fn(async () => {
+        throw asyncFailure
+      })
+      const res1 = streamSSE(
+        c,
+        async () => {
+          throw new Error('producer failed')
+        },
+        onErrorAsync
+      )
+      expect(await res1.text()).toBe('')
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      expect(onErrorAsync).toBeCalledTimes(1)
+      expect(consoleSpy).toHaveBeenCalledWith(asyncFailure)
+
+      const syncFailure = new Error('sync handler failed')
+      const onErrorSync = vi.fn(() => {
+        throw syncFailure
+      })
+      const res2 = streamSSE(
+        c,
+        async () => {
+          throw new Error('producer failed')
+        },
+        onErrorSync
+      )
+      expect(await res2.text()).toBe('')
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      expect(onErrorSync).toBeCalledTimes(1)
+      expect(consoleSpy).toHaveBeenCalledWith(syncFailure)
+
+      expect(unhandled).toEqual([])
+    } finally {
+      process.off('unhandledRejection', onUnhandled)
+      consoleSpy.mockRestore()
+    }
+  })
 })
