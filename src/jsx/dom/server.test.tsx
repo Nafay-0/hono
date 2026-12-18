@@ -68,6 +68,33 @@ describe('renderToString', () => {
     const AsyncComponent = async () => <h1>Hello from async component</h1>
     expect(() => renderToString(<AsyncComponent />)).toThrowError()
   })
+
+  it('Should not emit unhandledRejection for a rejecting async component or Promise', async () => {
+    const unhandled: unknown[] = []
+    const onUnhandled = (reason: unknown) => {
+      unhandled.push(reason)
+    }
+    process.on('unhandledRejection', onUnhandled)
+
+    try {
+      const AsyncErrorComponent = async () => {
+        throw new Error('render failed')
+      }
+      expect(() => renderToString(<AsyncErrorComponent />)).toThrow(
+        'Async component is not supported in renderToString'
+      )
+
+      const rejected = Promise.reject(new Error('direct rejection'))
+      expect(() => renderToString(rejected)).toThrow(
+        'Async component is not supported in renderToString'
+      )
+
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      expect(unhandled).toEqual([])
+    } finally {
+      process.off('unhandledRejection', onUnhandled)
+    }
+  })
 })
 
 describe('renderToReadableStream', () => {
