@@ -36,6 +36,24 @@ describe('Resolve trailing slash', () => {
       expect(loc.pathname).toBe('/the/example/endpoint/without/trailing/slash')
     })
 
+    it('should remove every trailing slash in one redirect', async () => {
+      const resp = await app.request(
+        '/the/example/endpoint/without/trailing/slash///?exampleParam=1'
+      )
+      const loc = new URL(resp.headers.get('location')!)
+
+      expect(resp.status).toBe(301)
+      expect(loc.pathname).toBe('/the/example/endpoint/without/trailing/slash')
+      expect(loc.searchParams.get('exampleParam')).toBe('1')
+    })
+
+    it('should redirect a path of only slashes to the root', async () => {
+      const resp = await app.request('///')
+
+      expect(resp.status).toBe(301)
+      expect(new URL(resp.headers.get('location')!).pathname).toBe('/')
+    })
+
     it('should preserve query parameters when redirecting', async () => {
       const resp = await app.request('/the/example/endpoint/without/trailing/slash/?exampleParam=1')
       const loc = new URL(resp.headers.get('location')!)
@@ -132,6 +150,15 @@ describe('Resolve trailing slash', () => {
       expect(resp).not.toBeNull()
       expect(resp.status).toBe(301)
       expect(loc.pathname).toBe('/exact-path')
+    })
+
+    it('should remove every trailing slash in one redirect', async () => {
+      const resp = await app.request('/my-path/something///?param=1')
+      const loc = new URL(resp.headers.get('location')!)
+
+      expect(resp.status).toBe(301)
+      expect(loc.pathname).toBe('/my-path/something')
+      expect(loc.searchParams.get('param')).toBe('1')
     })
 
     it('should preserve query parameters when redirecting', async () => {
